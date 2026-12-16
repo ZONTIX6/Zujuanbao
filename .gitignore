@@ -1,0 +1,18 @@
+# 构建产物 / 本地临时文件
+_build/
+*.zip
+*.apk
+app-source/android/build/
+app-source/windows/build/
+组卷宝-Windows-v*/
+
+# 签名密钥与本地密码（请勿提交）
+app-source/android/keystore/
+*.jks
+*.keystore
+ks_pass.txt
+
+# 依赖与系统文件
+node_modules/
+.DS_Store
+Thumbs.db
