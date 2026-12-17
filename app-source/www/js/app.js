@@ -3,7 +3,7 @@
   'use strict';
   const SC = window.SC;
   const S = SC.store;
-  const APP_VERSION = (window.ZJB_APP && window.ZJB_APP.version) || '2.5.0';
+  const APP_VERSION = (window.ZJB_APP && window.ZJB_APP.version) || '2.6.0';
 
   const HOME = 'home', BANKS = 'banks', REVIEW = 'review', BANK_DETAIL = 'bank-detail', IMPORT = 'import', QUIZ = 'quiz', RESULT = 'result';
   const SCREEN_IDS = {
@@ -2481,7 +2481,7 @@
           SC.icon('chevronRight', 'ic-sm') +
         '</button>' +
       '</div>' +
-      '<div class="about-card"><b>组卷宝 · v' + APP_VERSION + '</b>离线运行的随机组卷与专项刷题工具。支持选择、填空、判断、大题四种题型；自己导入题库时，可把题目与答案分成两份分别导入（按题号自动匹配），也支持单份合并导入，格式覆盖 JSON / CSV / PDF / 文本；分章 PDF（第 1 章、第 2 章…）按“章节 + 题号”匹配答案，未标题型且无选项的题目自动按大题处理。内置「大学物理选择题」69 道（全部为单选题），答案与解析已逐题对照原题复核；如仍有疑问，请以教材和任课老师讲解为准。发现新版本时会在应用内提示，并可一键打开 GitHub 下载页。所有练习数据仅保存在本机，不会上传。</div>' +
+      '<div class="about-card"><b>组卷宝 · v' + APP_VERSION + '</b>离线运行的随机组卷与专项刷题工具。支持选择、填空、判断、大题四种题型；自己导入题库时，可把题目与答案分成两份分别导入（按题号自动匹配），也支持单份合并导入，格式覆盖 JSON / CSV / PDF / 文本；分章 PDF（第 1 章、第 2 章…）按“章节 + 题号”匹配答案，未标题型且无选项的题目自动按大题处理。内置「大学物理选择题」69 道（全部为单选题），以及「概率统计练习题（第3版）」178 道解答题（覆盖第 1—8 章，均附参考答案）；答案与解析已逐题对照原题复核；如仍有疑问，请以教材和任课老师讲解为准。发现新版本时会在应用内提示，并可一键打开 GitHub 下载页。所有练习数据仅保存在本机，不会上传。</div>' +
       '<div class="settings-foot">组卷宝 · 可离线使用</div>';
     mountSheet(html);
   }

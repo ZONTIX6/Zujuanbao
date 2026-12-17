@@ -1,5 +1,5 @@
 /* ============================================================
-   组卷宝 · Enterprise UX Layer (v2.5.0)
+   组卷宝 · Enterprise UX Layer (v2.6.0)
    界面增强：启动动画、快捷下拉菜单、自定义光标、光标聚光灯、
    磁吸按钮、倾斜卡片、滚动渐显、气泡提示、轮播图、帮助手风琴、
    回到顶部，以及版本更新检查与更新提示。
@@ -10,7 +10,7 @@
 
   const doc = document;
   const html = doc.documentElement;
-  const APP_META = window.ZJB_APP || { version: '2.5.0', repo: 'ZONTIX6/Zujuanbao' };
+  const APP_META = window.ZJB_APP || { version: '2.6.0', repo: 'ZONTIX6/Zujuanbao' };
   const reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const fineQuery = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1000px)') : null;
   let fineActive = false;

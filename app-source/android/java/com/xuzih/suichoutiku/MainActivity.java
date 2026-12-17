@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
         ws.setDisplayZoomControls(false);
         ws.setTextZoom(100);
         ws.setCacheMode(WebSettings.LOAD_DEFAULT);
-        ws.setUserAgentString(ws.getUserAgentString() + " Zujuanbao/2.5.0");
+        ws.setUserAgentString(ws.getUserAgentString() + " Zujuanbao/2.6.0");
 
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true);

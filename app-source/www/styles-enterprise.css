@@ -1,5 +1,5 @@
 /* ============================================================
-   组卷宝 · Enterprise UI Layer (v2.5.0)
+   组卷宝 · Enterprise UI Layer (v2.6.0)
    在 styles.css 之上做品牌换肤、宽屏工作台与高级交互效果；
    不改变原有业务 DOM 结构与逻辑。
    ============================================================ */
@@ -1588,7 +1588,7 @@ html.ux-pointer-text #ux-spotlight { opacity: .6; }
     letter-spacing: 0.02em;
   }
   #bottom-nav::after {
-    content: "OFFLINE WORKSPACE\A 离线工作台 · v2.5.0";
+    content: "OFFLINE WORKSPACE\A 离线工作台 · v2.6.0";
     white-space: pre;
     margin-top: auto;
     padding: 14px 8px 0;

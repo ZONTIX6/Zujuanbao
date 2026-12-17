@@ -1,7 +1,7 @@
 {
   "name": "zujuanbao",
   "productName": "组卷宝",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "组卷宝 Windows 桌面版：离线随机组卷与专项刷题",
   "main": "main.js",
   "private": true,
