@@ -1,0 +1,16 @@
+{
+  "version": "2.5.0",
+  "htmlUrl": "https://github.com/ZONTIX6/Zujuanbao/releases/tag/v2.5.0",
+  "publishedAt": "2026-12-17T12:00:00Z",
+  "notes": "## 全新启动动画\n- 应用启动时播放深蓝科技风品牌启动动画：品牌图标光环、逐字入场标题与渐变进度条\n- 安卓端启动窗口与系统栏同步为深蓝背景，消除启动白屏闪烁\n\n## 应用内更新提示\n- 启动后自动检查 GitHub 最新发布，发现新版本时在应用内弹出更新提示并展示更新内容\n- 答题过程中仅显示顶部更新横幅，不打断作答\n- 设置面板新增「检查更新」，支持手动检查、稍后提醒与跳过此版本\n- 根据当前平台一键打开 Android APK 或 Windows 便携版下载页面\n\n## 体验优化\n- Windows 端改用系统浏览器打开下载链接，安卓端通过系统 Intent 打开链接",
+  "assets": [
+    {
+      "name": "Zujuanbao-v2.5.0.apk",
+      "url": "https://github.com/ZONTIX6/Zujuanbao/releases/download/v2.5.0/Zujuanbao-v2.5.0.apk"
+    },
+    {
+      "name": "Zujuanbao-Windows-v2.5.0.zip",
+      "url": "https://github.com/ZONTIX6/Zujuanbao/releases/download/v2.5.0/Zujuanbao-Windows-v2.5.0.zip"
+    }
+  ]
+}

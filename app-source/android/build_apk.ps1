@@ -40,7 +40,7 @@ if (-not $KsPass) {
 
 if (-not $OutFile) {
     if ($Variant -eq "debug") { $OutFile = Join-Path $Build "suichoutiku-debug.apk" }
-    else { $OutFile = Join-Path $Root "组卷宝-v2.4.0.apk" }
+    else { $OutFile = Join-Path $Root "组卷宝-v2.5.0.apk" }
 }
 if (-not [System.IO.Path]::IsPathRooted($OutFile)) { $OutFile = Join-Path $Root $OutFile }
 
@@ -76,8 +76,8 @@ $linkArgs = @(
     "--java", (Join-Path $Build "gen"),
     "--min-sdk-version", "24",
     "--target-sdk-version", "34",
-    "--version-code", "7",
-    "--version-name", "2.4.0",
+    "--version-code", "8",
+    "--version-name", "2.5.0",
     "--auto-add-overlay"
 )
 if ($Variant -eq "debug") { $linkArgs += "--debug-mode" }

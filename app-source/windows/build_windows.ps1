@@ -10,11 +10,11 @@ $AppSource = Split-Path -Parent $WinDir
 $Root = Split-Path -Parent $AppSource
 $WwwDir = Join-Path $AppSource "www"
 $BuildRoot = Join-Path $WinDir "build"
-$AppDirName = "组卷宝-Windows-v2.4.0"
+$AppDirName = "组卷宝-Windows-v2.5.0"
 $StageDir = Join-Path $BuildRoot $AppDirName
 $AppDir = Join-Path $StageDir "resources\app"
 
-if (-not $OutZip) { $OutZip = Join-Path $Root "组卷宝-Windows-v2.4.0.zip" }
+if (-not $OutZip) { $OutZip = Join-Path $Root "组卷宝-Windows-v2.5.0.zip" }
 if (-not [System.IO.Path]::IsPathRooted($OutZip)) { $OutZip = Join-Path $Root $OutZip }
 
 # 查找 Electron 离线包：优先使用 electron 缓存中的 win32-x64 压缩包

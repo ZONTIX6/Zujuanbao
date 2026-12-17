@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, dialog, clipboard, screen } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, clipboard, screen, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -21,7 +21,7 @@ function createWindow() {
     center: true,
     title: '组卷宝',
     icon: path.join(__dirname, 'assets', 'icon.ico'),
-    backgroundColor: '#F3F6FB',
+    backgroundColor: '#071A34',
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -120,4 +120,15 @@ ipcMain.handle('desktop:read-clipboard', function () {
 
 ipcMain.handle('desktop:version', function () {
   return app.getVersion();
+});
+
+ipcMain.handle('desktop:open-external', async function (event, url) {
+  try {
+    const target = String(url == null ? '' : url).trim();
+    if (!/^https?:\/\//i.test(target)) return { ok: false, error: 'invalid url' };
+    await shell.openExternal(target);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e && e.message ? e.message : String(e) };
+  }
 });

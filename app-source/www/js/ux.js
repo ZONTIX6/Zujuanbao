@@ -1,14 +1,16 @@
 /* ============================================================
-   组卷宝 · Enterprise UX Layer (v2.4.0)
-   仅做界面增强：骨架屏、快捷下拉菜单、自定义光标、光标聚光灯、
+   组卷宝 · Enterprise UX Layer (v2.5.0)
+   界面增强：启动动画、快捷下拉菜单、自定义光标、光标聚光灯、
    磁吸按钮、倾斜卡片、滚动渐显、气泡提示、轮播图、帮助手风琴、
-   回到顶部。不修改任何题库 / 组卷 / 导入业务逻辑。
+   回到顶部，以及版本更新检查与更新提示。
+   不修改任何题库 / 组卷 / 导入业务逻辑。
    ============================================================ */
 (function () {
   'use strict';
 
   const doc = document;
   const html = doc.documentElement;
+  const APP_META = window.ZJB_APP || { version: '2.5.0', repo: 'ZONTIX6/Zujuanbao' };
   const reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const fineQuery = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1000px)') : null;
   let fineActive = false;
@@ -37,18 +39,47 @@
     top: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'
   };
 
-  /* ---------- 1. Boot skeleton ---------- */
+  /* ---------- 1. Launch splash ---------- */
   const bootEl = $id('ux-boot');
-  const bootStart = Date.now();
+  let bootStart = Date.now();
+  const SPLASH_MIN = reducedMotion ? 450 : 1750;
   let bootHidden = false;
-  function hideBoot() {
+  let bootGo = false;
+  let bootHideRequested = false;
+  let bootHideTimer = 0;
+
+  function notifySplashDone() {
+    try {
+      if (window.AndroidBridge && typeof AndroidBridge.setSplashDone === 'function') AndroidBridge.setSplashDone();
+    } catch (e) { /* ignore */ }
+  }
+  function scheduleBootHide() {
+    if (bootHidden || !bootEl) return;
+    clearTimeout(bootHideTimer);
+    const wait = Math.max(0, SPLASH_MIN - (Date.now() - bootStart));
+    bootHideTimer = setTimeout(doBootLeave, reducedMotion ? 0 : wait);
+  }
+  function doBootLeave() {
     if (bootHidden || !bootEl) return;
     bootHidden = true;
-    const wait = Math.max(0, 560 - (Date.now() - bootStart));
+    bootEl.classList.add('ux-leave');
     setTimeout(function () {
-      bootEl.classList.add('ux-leave');
-      setTimeout(function () { if (bootEl && bootEl.parentNode) bootEl.parentNode.removeChild(bootEl); }, 520);
-    }, reducedMotion ? 0 : wait);
+      if (bootEl && bootEl.parentNode) bootEl.parentNode.removeChild(bootEl);
+      notifySplashDone();
+    }, reducedMotion ? 40 : 680);
+  }
+  function startBootAnimation() {
+    if (bootGo || bootHidden || !bootEl) return;
+    bootGo = true;
+    bootStart = Date.now();
+    bootEl.classList.add('ux-splash-go');
+    if (bootHideRequested) scheduleBootHide();
+  }
+  function hideBoot() {
+    if (bootHidden || !bootEl) return;
+    bootHideRequested = true;
+    if (!bootGo) return;
+    scheduleBootHide();
   }
 
   /* ---------- 2. Overlay elements ---------- */
@@ -68,6 +99,13 @@
     '<div class="ux-menu-sep"></div>' +
     '<button type="button" class="ux-menu-item" role="menuitem" data-ux-menu="settings"><span class="um-ic">' + ICON.settings + '</span><span>完整设置与备份<small>主题、字号、数据备份</small></span></button>';
 
+  const updateBanner = createEl('button', '', { id: 'ux-update-banner', type: 'button', 'aria-label': '发现新版本，点击查看更新内容', 'data-ux-update': 'open' });
+  updateBanner.innerHTML =
+    '<span class="ux-ub-icon"><img src="assets/logo-192.png" alt=""></span>' +
+    '<span class="ux-ub-text"><b id="ux-ub-title">发现新版本</b><small id="ux-ub-sub">点击查看更新内容</small></span>' +
+    '<span class="ux-ub-cta">查看更新 ›</span>';
+  const updateRoot = createEl('div', '', { id: 'ux-update-root', role: 'dialog', 'aria-modal': 'true', 'aria-label': '版本更新' });
+
   function mountOverlayNodes() {
     if (!spotlight.parentNode) doc.body.appendChild(spotlight);
     if (!cursorDot.parentNode) doc.body.appendChild(cursorDot);
@@ -75,6 +113,8 @@
     if (!tooltip.parentNode) doc.body.appendChild(tooltip);
     if (!topBtn.parentNode) doc.body.appendChild(topBtn);
     if (!menu.parentNode) doc.body.appendChild(menu);
+    if (!updateBanner.parentNode) doc.body.appendChild(updateBanner);
+    if (!updateRoot.parentNode) doc.body.appendChild(updateRoot);
   }
   mountOverlayNodes();
 
@@ -641,6 +681,7 @@
     }
     decorateInteractive(doc);
     decorateTooltips(doc);
+    syncUpdateRow();
   }
 
   function clearPendingReveal() {
@@ -669,7 +710,428 @@
   }
   let lastActive = null;
 
-  /* ---------- 11. Observe app DOM ---------- */
+  /* ---------- 11. Version update check & prompt ---------- */
+  const LS_LAST_CHECK = 'zjb_update_checked_at';
+  const LS_SKIP_VERSION = 'zjb_update_skipped_version';
+  const UPDATE_ENDPOINTS = [
+    { url: 'https://api.github.com/repos/' + APP_META.repo + '/releases/latest', timeout: 4200, primary: true },
+    { url: 'https://fastly.jsdelivr.net/gh/' + APP_META.repo + '@main/update.json', timeout: 4500 },
+    { url: 'https://cdn.jsdelivr.net/gh/' + APP_META.repo + '@main/update.json', timeout: 4500 },
+    { url: 'https://raw.githubusercontent.com/' + APP_META.repo + '/main/update.json', timeout: 4500 }
+  ];
+  const UPDATE_CLOSE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const UPDATE_DL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>';
+  let updateCheckBusy = false;
+  let latestReleaseInfo = null;
+  let updateDialogOpen = false;
+  let lastFocusedBeforeUpdate = null;
+  let lastCheckState = { state: 'idle', info: null };
+
+  function lsGet(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v == null ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function lsSet(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) { /* ignore */ }
+  }
+  function normalizeVersion(v) {
+    const s = String(v == null ? '' : v).trim().replace(/^v/i, '');
+    const m = s.match(/^\d+(?:\.\d+){0,3}/);
+    return m ? m[0] : '';
+  }
+  function compareVersions(a, b) {
+    const pa = String(a || '').split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    const pb = String(b || '').split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i++) {
+      const d = (pa[i] || 0) - (pb[i] || 0);
+      if (d !== 0) return d > 0 ? 1 : -1;
+    }
+    return 0;
+  }
+  function normalizeRelease(raw, source) {
+    if (!raw || typeof raw !== 'object') return null;
+    const tag = raw.tag_name || raw.version || raw.name || '';
+    const version = normalizeVersion(tag);
+    if (!version) return null;
+    const assets = [];
+    if (Array.isArray(raw.assets)) {
+      raw.assets.forEach(function (a) {
+        if (!a) return;
+        const url = String(a.browser_download_url || a.url || '');
+        if (url) assets.push({ name: String(a.name || ''), url: url });
+      });
+    }
+    return {
+      version: version,
+      tag: String(tag),
+      htmlUrl: String(raw.html_url || raw.htmlUrl || ''),
+      notes: String(raw.body || raw.notes || ''),
+      publishedAt: String(raw.published_at || raw.publishedAt || ''),
+      assets: assets,
+      source: source
+    };
+  }
+  function fetchJson(url, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      let settled = false;
+      let ctrl = null;
+      const opts = { cache: 'no-store', headers: { Accept: 'application/json' } };
+      if (typeof AbortController !== 'undefined') {
+        ctrl = new AbortController();
+        opts.signal = ctrl.signal;
+      }
+      const timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        if (ctrl) { try { ctrl.abort(); } catch (e) { /* ignore */ } }
+        reject(new Error('timeout'));
+      }, timeoutMs);
+      fetch(url, opts).then(function (res) {
+        if (!res.ok) throw new Error('http_' + res.status);
+        return res.json();
+      }).then(function (data) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(data);
+      }).catch(function (err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+  }
+  function fetchLatestRelease() {
+    return new Promise(function (resolve) {
+      let done = false;
+      let pending = UPDATE_ENDPOINTS.length;
+      let best = null;
+      function finish() {
+        if (done) return;
+        done = true;
+        resolve(best);
+      }
+      UPDATE_ENDPOINTS.forEach(function (ep) {
+        fetchJson(ep.url, ep.timeout).then(function (raw) {
+          const info = normalizeRelease(raw, ep.primary ? 'api' : 'fallback');
+          if (!info) return;
+          if (ep.primary) { best = info; finish(); return; }
+          if (!best || compareVersions(info.version, best.version) > 0) best = info;
+        }).catch(function () { /* try next source */ }).then(function () {
+          pending--;
+          if (pending === 0) finish();
+        });
+      });
+      setTimeout(finish, 5000);
+    });
+  }
+  function updatePlatform() {
+    if (window.DesktopBridge) return 'windows';
+    if (window.AndroidBridge) return 'android';
+    const ua = navigator.userAgent || '';
+    if (/Android/i.test(ua)) return 'android';
+    if (/Windows/i.test(ua)) return 'windows';
+    return 'web';
+  }
+  function pickUpdateAsset(info) {
+    const list = (info && info.assets) || [];
+    const p = updatePlatform();
+    const patterns = p === 'android' ? [/\.apk(\?|$)/i]
+      : (p === 'windows' ? [/\.zip(\?|$)/i] : [/\.apk(\?|$)/i, /\.zip(\?|$)/i]);
+    for (let i = 0; i < patterns.length; i++) {
+      for (let j = 0; j < list.length; j++) {
+        if (patterns[i].test(list[j].name) || patterns[i].test(list[j].url)) return list[j].url;
+      }
+    }
+    return '';
+  }
+  function openExternalUrl(url) {
+    if (!url || !/^https?:\/\//i.test(url)) return false;
+    try {
+      if (window.DesktopBridge && typeof window.DesktopBridge.openExternal === 'function') {
+        window.DesktopBridge.openExternal(url);
+        return true;
+      }
+      if (window.AndroidBridge && typeof window.AndroidBridge.openUrl === 'function') {
+        window.AndroidBridge.openUrl(url);
+        return true;
+      }
+      const w = window.open(url, '_blank', 'noopener');
+      if (!w) window.location.href = url;
+      return true;
+    } catch (e) { return false; }
+  }
+  function renderReleaseInline(s) {
+    let out = escHtml(s);
+    out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+    out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    return out;
+  }
+  function renderReleaseNotes(text) {
+    const src = String(text == null ? '' : text).replace(/\r\n?/g, '\n').trim();
+    if (!src) return '<p>新版本已发布，建议下载安装体验最新功能与问题修复。</p>';
+    const lines = src.split('\n');
+    let out = '';
+    let inList = false;
+    function closeList() {
+      if (inList) { out += '</ul>'; inList = false; }
+    }
+    lines.forEach(function (line) {
+      const t = line.trim();
+      if (!t) { closeList(); return; }
+      const h = t.match(/^#{1,4}\s+(.+)$/);
+      if (h) {
+        closeList();
+        out += '<div class="un-h">' + renderReleaseInline(h[1]) + '</div>';
+        return;
+      }
+      const li = t.match(/^(?:[-*•]|\d+[.)、])\s+(.+)$/);
+      if (li) {
+        if (!inList) { out += '<ul>'; inList = true; }
+        out += '<li>' + renderReleaseInline(li[1]) + '</li>';
+        return;
+      }
+      closeList();
+      out += '<p>' + renderReleaseInline(t) + '</p>';
+    });
+    closeList();
+    return out;
+  }
+  function formatReleaseDate(s) {
+    if (!s) return '';
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return '';
+    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function updateStatusText() {
+    const cur = APP_META.version;
+    if (lastCheckState.state === 'checking') return '正在检查最新版本…';
+    if (lastCheckState.state === 'latest') return '当前已是最新版本 v' + cur;
+    if (lastCheckState.state === 'newer' && lastCheckState.info) return '发现新版本 v' + lastCheckState.info.version + ' · 点击查看';
+    if (lastCheckState.state === 'skipped' && lastCheckState.info) return '已跳过 v' + lastCheckState.info.version + ' · 点击可重新检查';
+    if (lastCheckState.state === 'error') return '检查失败 · 点击重试';
+    return '当前版本 v' + cur + ' · 点击检查 GitHub 最新发布';
+  }
+  function syncUpdateRow() {
+    const btn = $id('ux-check-update-btn');
+    if (!btn) return;
+    const st = $id('ux-update-status');
+    if (st) {
+      const txt = updateStatusText();
+      if (st.textContent !== txt) st.textContent = txt;
+    }
+    btn.classList.toggle('is-busy', updateCheckBusy || lastCheckState.state === 'checking');
+    btn.classList.toggle('has-update', lastCheckState.state === 'newer');
+  }
+  function showUpdateBanner(info) {
+    if (!info) return;
+    const title = $id('ux-ub-title');
+    const sub = $id('ux-ub-sub');
+    if (title) title.textContent = '发现新版本 v' + info.version;
+    if (sub) sub.textContent = '当前 v' + APP_META.version + ' · 点击查看更新内容';
+    updateBanner.classList.add('show');
+  }
+  function hideUpdateBanner() {
+    updateBanner.classList.remove('show');
+  }
+  function openUpdateDialog(info) {
+    info = info || latestReleaseInfo;
+    if (!info) return;
+    const platform = updatePlatform();
+    const asset = pickUpdateAsset(info);
+    const date = formatReleaseDate(info.publishedAt);
+    const primaryLabel = asset
+      ? (platform === 'android' ? '下载 APK 安装包' : (platform === 'windows' ? '下载 Windows 便携版' : '前往下载更新'))
+      : '前往 GitHub Release 下载';
+    const assetChip = asset ? (platform === 'android' ? 'Android APK' : (platform === 'windows' ? 'Windows 便携版' : '安装包')) : '';
+    const hint = platform === 'android'
+      ? '下载 APK 后直接安装即可覆盖升级，原有题库、错题与练习记录会保留。'
+      : (platform === 'windows'
+        ? '下载完成后解压 zip，运行其中的「组卷宝.exe」即可使用；原有题库与练习记录会保留。'
+        : '将前往 GitHub Release 页面，请选择对应平台的安装包下载。');
+    lastFocusedBeforeUpdate = doc.activeElement;
+    updateRoot.innerHTML =
+      '<div class="ux-update-backdrop" data-ux-update="later"></div>' +
+      '<div class="ux-update-card" role="document">' +
+        '<div class="ux-update-hero">' +
+          '<button type="button" class="ux-update-close" data-ux-update="later" aria-label="关闭">' + UPDATE_CLOSE_SVG + '</button>' +
+          '<div class="ux-update-badge"><img src="assets/logo-192.png" alt=""><span>UPDATE · 发现新版本</span></div>' +
+          '<h2>组卷宝 <span class="uv">v' + escHtml(info.version) + '</span></h2>' +
+          '<p class="ux-update-sub">当前版本 v' + escHtml(APP_META.version) + ' → 最新版本 v' + escHtml(info.version) + '</p>' +
+          '<div class="ux-update-meta">' +
+            (date ? '<span class="ux-update-chip">发布于 ' + escHtml(date) + '</span>' : '') +
+            '<span class="ux-update-chip">GitHub Release</span>' +
+            (assetChip ? '<span class="ux-update-chip">' + escHtml(assetChip) + '</span>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="ux-update-body">' +
+          '<div class="ux-update-section-title">更新内容</div>' +
+          '<div class="ux-update-notes">' + renderReleaseNotes(info.notes) + '</div>' +
+          '<div class="ux-update-hint">' + ICON.info + '<span>' + escHtml(hint) + '</span></div>' +
+        '</div>' +
+        '<div class="ux-update-actions">' +
+          '<button type="button" class="ux-update-primary" data-ux-update="download">' + escHtml(primaryLabel) + UPDATE_DL_SVG + '</button>' +
+          '<button type="button" class="ux-update-secondary" data-ux-update="later">稍后提醒</button>' +
+          '<button type="button" class="ux-update-skip" data-ux-update="skip">跳过此版本 v' + escHtml(info.version) + '</button>' +
+        '</div>' +
+      '</div>';
+    hideTooltip();
+    closeMenu();
+    updateRoot.classList.add('open');
+    html.classList.add('ux-update-open');
+    updateDialogOpen = true;
+    setTimeout(function () {
+      const primary = updateRoot.querySelector('.ux-update-primary');
+      if (primary) { try { primary.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    }, 90);
+  }
+  function closeUpdateDialog() {
+    if (!updateDialogOpen) return;
+    updateDialogOpen = false;
+    updateRoot.classList.remove('open');
+    html.classList.remove('ux-update-open');
+    if (lastFocusedBeforeUpdate && lastFocusedBeforeUpdate.focus) {
+      try { lastFocusedBeforeUpdate.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
+    lastFocusedBeforeUpdate = null;
+  }
+  function openUpdateDownload() {
+    const info = latestReleaseInfo;
+    if (!info) return;
+    let url = pickUpdateAsset(info);
+    let isFallback = false;
+    if (!url) { url = info.htmlUrl; isFallback = true; }
+    if (!url) {
+      try { SC.toast('未找到下载地址，请前往 GitHub Releases 查看', 'error'); } catch (e) { /* ignore */ }
+      return;
+    }
+    if (!openExternalUrl(url)) {
+      try { SC.toast('无法打开下载链接，请检查系统浏览器设置', 'error'); } catch (e) { /* ignore */ }
+      return;
+    }
+    hideUpdateBanner();
+    closeUpdateDialog();
+    try { SC.toast(isFallback ? '已打开 Release 页面，请选择安装包下载' : '已打开下载页面，请在新页面下载安装', 'success'); } catch (e) { /* ignore */ }
+  }
+  function checkForUpdate(opts) {
+    opts = opts || {};
+    if (updateCheckBusy) return;
+    updateCheckBusy = true;
+    lastCheckState = { state: 'checking', info: latestReleaseInfo };
+    syncUpdateRow();
+    fetchLatestRelease().then(function (info) {
+      updateCheckBusy = false;
+      if (!info) {
+        lastCheckState = { state: 'error', info: null };
+        syncUpdateRow();
+        if (!opts.silent) {
+          try { SC.toast('暂时无法检查更新，请检查网络后重试', 'error'); } catch (e) { /* ignore */ }
+        }
+        return;
+      }
+      lsSet(LS_LAST_CHECK, String(Date.now()));
+      latestReleaseInfo = info;
+      if (compareVersions(info.version, APP_META.version) > 0) {
+        const skipped = normalizeVersion(lsGet(LS_SKIP_VERSION, ''));
+        if (opts.auto && skipped && compareVersions(info.version, skipped) <= 0) {
+          lastCheckState = { state: 'skipped', info: info };
+          syncUpdateRow();
+          hideUpdateBanner();
+          return;
+        }
+        lastCheckState = { state: 'newer', info: info };
+        syncUpdateRow();
+        showUpdateBanner(info);
+        if (opts.manual) {
+          openUpdateDialog(info);
+        } else {
+          setTimeout(function () {
+            if (updateDialogOpen) return;
+            const s = activeScreen();
+            const id = s ? s.id : '';
+            if (id === 'screen-home' || id === 'screen-banks' || id === 'screen-review') openUpdateDialog(info);
+          }, 380);
+        }
+      } else {
+        lastCheckState = { state: 'latest', info: info };
+        syncUpdateRow();
+        hideUpdateBanner();
+        if (opts.manual) {
+          try { SC.toast('当前已是最新版本 v' + APP_META.version, 'success'); } catch (e) { /* ignore */ }
+        }
+      }
+    }, function () {
+      updateCheckBusy = false;
+      lastCheckState = { state: 'error', info: null };
+      syncUpdateRow();
+      if (!opts.silent) {
+        try { SC.toast('暂时无法检查更新，请检查网络后重试', 'error'); } catch (e) { /* ignore */ }
+      }
+    });
+  }
+  function autoCheckUpdate() {
+    if (updateCheckBusy || updateDialogOpen) return;
+    checkForUpdate({ silent: true, auto: true });
+  }
+
+  doc.addEventListener('click', function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-action="check-update"]') : null;
+    if (!btn) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (updateCheckBusy) return;
+    checkForUpdate({ silent: false, manual: true });
+  }, true);
+
+  doc.addEventListener('click', function (e) {
+    const el = e.target && e.target.closest ? e.target.closest('[data-ux-update]') : null;
+    if (!el) return;
+    const act = el.getAttribute('data-ux-update');
+    if (act === 'open') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (latestReleaseInfo) openUpdateDialog(latestReleaseInfo);
+      return;
+    }
+    if (!updateDialogOpen) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (act === 'later') {
+      closeUpdateDialog();
+    } else if (act === 'skip') {
+      if (latestReleaseInfo) {
+        lsSet(LS_SKIP_VERSION, latestReleaseInfo.version);
+        lastCheckState = { state: 'skipped', info: latestReleaseInfo };
+        syncUpdateRow();
+      }
+      hideUpdateBanner();
+      closeUpdateDialog();
+      try { SC.toast('已跳过 v' + (latestReleaseInfo ? latestReleaseInfo.version : '') + '，更高版本发布时会再次提醒'); } catch (err) { /* ignore */ }
+    } else if (act === 'download') {
+      openUpdateDownload();
+    }
+  }, true);
+
+  doc.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && updateDialogOpen) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeUpdateDialog();
+    }
+  }, true);
+
+  doc.addEventListener('visibilitychange', function () {
+    if (doc.hidden || updateDialogOpen || updateCheckBusy) return;
+    const last = parseInt(lsGet(LS_LAST_CHECK, '0'), 10) || 0;
+    if (Date.now() - last > 30 * 60 * 1000) autoCheckUpdate();
+  });
+
+  /* ---------- 12. Observe app DOM ---------- */
   function observeRoots() {
     const screens = doc.querySelectorAll('#screens .screen');
     for (let i = 0; i < screens.length; i++) {
@@ -686,12 +1148,13 @@
       const mo = new MutationObserver(function () {
         convertHelpAccordion();
         decorateTooltips(root);
+        if (id === 'sheet-root') syncUpdateRow();
       });
       mo.observe(root, { childList: true, subtree: true });
     });
   }
 
-  /* ---------- 12. Init ---------- */
+  /* ---------- 13. Init ---------- */
   function init() {
     mountOverlayNodes();
     if (fineActive) {
@@ -704,7 +1167,15 @@
     convertHelpAccordion();
     // fallback in case something delayed the first screen render
     setTimeout(function () { syncActiveScreen(); enhanceAll(); }, 120);
+    // 等首帧真正绘制完成后再启动动画计时，避免低速 WebView 首帧前动画已跑完
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () { setTimeout(startBootAnimation, 0); });
+    } else {
+      startBootAnimation();
+    }
     setTimeout(hideBoot, 950);
+    // silent update check once the splash has cleared
+    setTimeout(function () { autoCheckUpdate(); }, SPLASH_MIN + 750);
   }
 
   if (doc.readyState === 'loading') {

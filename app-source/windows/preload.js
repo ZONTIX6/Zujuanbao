@@ -13,5 +13,8 @@ contextBridge.exposeInMainWorld('DesktopBridge', {
   },
   getVersion: function () {
     return ipcRenderer.invoke('desktop:version');
+  },
+  openExternal: function (url) {
+    return ipcRenderer.invoke('desktop:open-external', String(url == null ? '' : url));
   }
 });

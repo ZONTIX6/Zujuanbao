@@ -3,6 +3,7 @@
   'use strict';
   const SC = window.SC;
   const S = SC.store;
+  const APP_VERSION = (window.ZJB_APP && window.ZJB_APP.version) || '2.5.0';
 
   const HOME = 'home', BANKS = 'banks', REVIEW = 'review', BANK_DETAIL = 'bank-detail', IMPORT = 'import', QUIZ = 'quiz', RESULT = 'result';
   const SCREEN_IDS = {
@@ -65,7 +66,7 @@
     document.documentElement.dataset.theme = resolved;
     document.documentElement.dataset.themeSetting = pref;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#131817' : '#F5F0E6');
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#050A13' : '#F3F6FB');
     if (window.AndroidBridge && typeof AndroidBridge.setTheme === 'function') {
       try { AndroidBridge.setTheme(resolved); } catch (e) { /* 忽略：非安卓环境 */ }
     }
@@ -2472,7 +2473,15 @@
         '<button type="button" class="setting-row" data-action="restore-backup">' + SC.icon('upload') + '<span class="sr-main"><b>从备份恢复</b><span>选择之前导出的 .json 备份文件</span></span>' + SC.icon('chevronRight', 'ic-sm') + '</button>' +
         '<button type="button" class="setting-row danger" data-action="clear-records">' + SC.icon('trash') + '<span class="sr-main"><b>清空练习记录</b><span>清除错题本、收藏、进度、统计与历史，保留题库</span></span>' + SC.icon('chevronRight', 'ic-sm') + '</button>' +
       '</div>' +
-      '<div class="about-card"><b>组卷宝 · v2.4.0</b>离线运行的随机组卷与专项刷题工具。支持选择、填空、判断、大题四种题型；自己导入题库时，可把题目与答案分成两份分别导入（按题号自动匹配），也支持单份合并导入，格式覆盖 JSON / CSV / PDF / 文本；分章 PDF（第 1 章、第 2 章…）按“章节 + 题号”匹配答案，未标题型且无选项的题目自动按大题处理。内置「大学物理选择题」69 道（全部为单选题），答案与解析已逐题对照原题复核；如仍有疑问，请以教材和任课老师讲解为准。所有练习数据仅保存在本机，不会上传。</div>' +
+      '<div class="settings-group">' +
+        '<div class="setting-title">版本与更新</div>' +
+        '<button type="button" class="setting-row" id="ux-check-update-btn" data-action="check-update">' +
+          '<span class="ux-set-ic">' + SC.icon('refresh') + '</span>' +
+          '<span class="sr-main"><b>检查更新</b><span id="ux-update-status">当前版本 v' + APP_VERSION + ' · 点击检查 GitHub 最新发布</span></span>' +
+          SC.icon('chevronRight', 'ic-sm') +
+        '</button>' +
+      '</div>' +
+      '<div class="about-card"><b>组卷宝 · v' + APP_VERSION + '</b>离线运行的随机组卷与专项刷题工具。支持选择、填空、判断、大题四种题型；自己导入题库时，可把题目与答案分成两份分别导入（按题号自动匹配），也支持单份合并导入，格式覆盖 JSON / CSV / PDF / 文本；分章 PDF（第 1 章、第 2 章…）按“章节 + 题号”匹配答案，未标题型且无选项的题目自动按大题处理。内置「大学物理选择题」69 道（全部为单选题），答案与解析已逐题对照原题复核；如仍有疑问，请以教材和任课老师讲解为准。发现新版本时会在应用内提示，并可一键打开 GitHub 下载页。所有练习数据仅保存在本机，不会上传。</div>' +
       '<div class="settings-foot">组卷宝 · 可离线使用</div>';
     mountSheet(html);
   }

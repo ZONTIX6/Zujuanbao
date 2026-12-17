@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
     private static final long MAX_FILE_BYTES = 8L * 1024 * 1024; // 8 MB（题库文本与 PDF 共用）
     private static final String LIGHT_BAR_BG = "#F5F0E6";
     private static final String DARK_BAR_BG = "#131817";
+    private static final String SPLASH_BG = "#071A34";
     private static final String EXPORT_FOLDER = "组卷宝";
 
     private WebView webView;
@@ -79,16 +80,19 @@ public class MainActivity extends Activity {
     private String pendingPickMode = "import";
     private boolean backPending = false;
     private int backToken = 0;
+    private boolean splashActive = true;
+    private boolean lastDarkTheme = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         final boolean dark = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_DARK, false);
-        getWindow().setBackgroundDrawable(new ColorDrawable(Color.parseColor(dark ? DARK_BAR_BG : LIGHT_BAR_BG)));
+        lastDarkTheme = dark;
+        getWindow().setBackgroundDrawable(new ColorDrawable(Color.parseColor(SPLASH_BG)));
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor(dark ? DARK_BAR_BG : LIGHT_BAR_BG));
+        webView.setBackgroundColor(Color.parseColor(SPLASH_BG));
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
@@ -109,7 +113,7 @@ public class MainActivity extends Activity {
         ws.setDisplayZoomControls(false);
         ws.setTextZoom(100);
         ws.setCacheMode(WebSettings.LOAD_DEFAULT);
-        ws.setUserAgentString(ws.getUserAgentString() + " Zujuanbao/2.4.0");
+        ws.setUserAgentString(ws.getUserAgentString() + " Zujuanbao/2.5.0");
 
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true);
@@ -149,24 +153,30 @@ public class MainActivity extends Activity {
         });
 
         setContentView(webView);
-        applySystemBars(dark);
+        applySplashBars();
         requestLegacyStorageIfNeeded();
         webView.loadUrl(START_URL);
     }
 
     /* ============================================================
-       系统栏：跟随页面浅色 / 深色主题
+       系统栏：启动阶段使用深蓝启动背景，启动完成后跟随页面主题
        ============================================================ */
     @SuppressLint("DeprecatedMethod")
+    private void applySplashBars() {
+        applyBarColors(SPLASH_BG, false);
+    }
+
+    @SuppressLint("DeprecatedMethod")
     private void applySystemBars(boolean dark) {
+        applyBarColors(dark ? DARK_BAR_BG : LIGHT_BAR_BG, !dark);
+    }
+
+    @SuppressLint("DeprecatedMethod")
+    private void applyBarColors(String bgColor, boolean lightIcons) {
         Window window = getWindow();
-        final boolean lightIcons = !dark;
-        window.setStatusBarColor(Color.parseColor(dark ? DARK_BAR_BG : LIGHT_BAR_BG));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            window.setNavigationBarColor(Color.parseColor(dark ? DARK_BAR_BG : LIGHT_BAR_BG));
-        } else {
-            window.setNavigationBarColor(Color.parseColor("#1E2A28"));
-        }
+        int color = Color.parseColor(bgColor);
+        window.setStatusBarColor(color);
+        window.setNavigationBarColor(color);
         View decor = window.getDecorView();
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController controller = window.getInsetsController();
@@ -617,13 +627,47 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setTheme(final String theme) {
             final boolean dark = "dark".equals(theme);
+            lastDarkTheme = dark;
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_DARK, dark).apply();
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    if (splashActive) return;
                     applySystemBars(dark);
                     if (webView != null) {
                         webView.setBackgroundColor(Color.parseColor(dark ? DARK_BAR_BG : LIGHT_BAR_BG));
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void setSplashDone() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (!splashActive) return;
+                    splashActive = false;
+                    applySystemBars(lastDarkTheme);
+                    if (webView != null) {
+                        webView.setBackgroundColor(Color.parseColor(lastDarkTheme ? DARK_BAR_BG : LIGHT_BAR_BG));
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openUrl(final String url) {
+            final String target = url == null ? "" : url.trim();
+            String lower = target.toLowerCase(Locale.ROOT);
+            if (!lower.startsWith("http://") && !lower.startsWith("https://")) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(target)));
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "无法打开链接", Toast.LENGTH_SHORT).show();
                     }
                 }
             });
